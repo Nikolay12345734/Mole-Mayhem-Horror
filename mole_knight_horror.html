@@ -1,0 +1,1189 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DEPTHS OF THE BURROWED KING</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=MedievalSharp&family=UnifrakturMaguntia&family=Crimson+Text:ital,wght@0,400;0,600;1,400&display=swap');
+
+  :root {
+    --blood: #8b0000;
+    --dirt: #2a1a0a;
+    --stone: #1a1a1a;
+    --bone: #c8b89a;
+    --mold: #2d4a1e;
+    --glow: #ff4400;
+    --pale: #e8d5b0;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: #000;
+    color: var(--pale);
+    font-family: 'Crimson Text', serif;
+    overflow: hidden;
+    height: 100vh;
+    width: 100vw;
+    cursor: crosshair;
+  }
+
+  #canvas {
+    position: absolute;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+  }
+
+  #ui {
+    position: absolute;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    pointer-events: none;
+    z-index: 10;
+  }
+
+  #hud {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    padding: 16px 20px;
+  }
+
+  .stat-block {
+    background: rgba(0,0,0,0.8);
+    border: 1px solid #3a2a1a;
+    padding: 10px 16px;
+    min-width: 160px;
+  }
+
+  .stat-label {
+    font-size: 10px;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    color: #6a5a4a;
+    margin-bottom: 4px;
+  }
+
+  .stat-bar-wrap {
+    height: 10px;
+    background: #1a0a0a;
+    border: 1px solid #3a1a1a;
+    overflow: hidden;
+  }
+
+  #hp-bar { background: var(--blood); height: 100%; transition: width 0.3s; }
+  #stamina-bar { background: #4a6a2a; height: 100%; transition: width 0.3s; }
+
+  .stat-val {
+    font-size: 13px;
+    color: var(--bone);
+    margin-top: 3px;
+  }
+
+  #title-screen, #death-screen, #win-screen {
+    position: absolute;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background: radial-gradient(ellipse at center, #0a0500 0%, #000 100%);
+    z-index: 100;
+    pointer-events: all;
+  }
+
+  #death-screen, #win-screen { display: none; }
+
+  .game-title {
+    font-family: 'UnifrakturMaguntia', cursive;
+    font-size: clamp(32px, 6vw, 72px);
+    color: var(--blood);
+    text-shadow: 0 0 30px rgba(139,0,0,0.8), 0 0 60px rgba(139,0,0,0.3);
+    text-align: center;
+    line-height: 1.1;
+    margin-bottom: 8px;
+    animation: flicker 3s infinite;
+  }
+
+  .subtitle {
+    font-size: 13px;
+    letter-spacing: 6px;
+    color: #5a4a3a;
+    text-transform: uppercase;
+    margin-bottom: 40px;
+  }
+
+  .lore {
+    max-width: 480px;
+    text-align: center;
+    color: #8a7a6a;
+    font-size: 16px;
+    font-style: italic;
+    line-height: 1.7;
+    margin-bottom: 40px;
+    padding: 0 20px;
+  }
+
+  .btn {
+    background: transparent;
+    border: 1px solid var(--blood);
+    color: var(--bone);
+    font-family: 'Crimson Text', serif;
+    font-size: 18px;
+    letter-spacing: 4px;
+    text-transform: uppercase;
+    padding: 14px 40px;
+    cursor: pointer;
+    pointer-events: all;
+    transition: all 0.3s;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .btn:hover {
+    background: rgba(139,0,0,0.2);
+    box-shadow: 0 0 20px rgba(139,0,0,0.5);
+    color: #fff;
+  }
+
+  .controls-hint {
+    position: absolute;
+    bottom: 16px;
+    left: 50%;
+    transform: translateX(-50%);
+    font-size: 11px;
+    letter-spacing: 3px;
+    color: #3a2a1a;
+    text-transform: uppercase;
+    pointer-events: none;
+  }
+
+  #message-log {
+    position: absolute;
+    bottom: 60px;
+    left: 50%;
+    transform: translateX(-50%);
+    text-align: center;
+    font-size: 15px;
+    font-style: italic;
+    color: var(--bone);
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.5s;
+    text-shadow: 0 0 10px rgba(0,0,0,1);
+    white-space: nowrap;
+  }
+
+  #floor-display {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    font-family: 'UnifrakturMaguntia', cursive;
+    font-size: 48px;
+    color: var(--blood);
+    text-shadow: 0 0 20px rgba(139,0,0,0.8);
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 1s;
+    z-index: 20;
+  }
+
+  @keyframes flicker {
+    0%,100% { opacity: 1; }
+    92% { opacity: 1; }
+    93% { opacity: 0.6; }
+    94% { opacity: 1; }
+    96% { opacity: 0.8; }
+    97% { opacity: 1; }
+  }
+
+  .death-title {
+    font-family: 'UnifrakturMaguntia', cursive;
+    font-size: 64px;
+    color: var(--blood);
+    text-shadow: 0 0 40px rgba(139,0,0,0.9);
+    margin-bottom: 20px;
+    animation: flicker 2s infinite;
+  }
+
+  .death-msg {
+    color: #6a5a4a;
+    font-size: 18px;
+    font-style: italic;
+    margin-bottom: 30px;
+    text-align: center;
+    max-width: 400px;
+  }
+
+  #score-display {
+    font-size: 14px;
+    letter-spacing: 3px;
+    color: #5a4a3a;
+    margin-bottom: 30px;
+    text-transform: uppercase;
+  }
+</style>
+</head>
+<body>
+
+<canvas id="canvas"></canvas>
+
+<div id="ui">
+  <div id="hud" style="display:none">
+    <div class="stat-block">
+      <div class="stat-label">Life Force</div>
+      <div class="stat-bar-wrap"><div id="hp-bar" style="width:100%"></div></div>
+      <div class="stat-val" id="hp-val">100 / 100</div>
+    </div>
+    <div class="stat-block" style="text-align:center">
+      <div class="stat-label" style="text-align:center">Depth</div>
+      <div id="floor-label" style="font-family:'UnifrakturMaguntia',cursive;font-size:22px;color:var(--blood)">I</div>
+      <div style="font-size:11px;color:#4a3a2a;letter-spacing:2px">FLOOR</div>
+    </div>
+    <div class="stat-block" style="text-align:right">
+      <div class="stat-label">Stamina</div>
+      <div class="stat-bar-wrap"><div id="stamina-bar" style="width:100%"></div></div>
+      <div class="stat-val" id="kill-val">Slain: 0</div>
+    </div>
+  </div>
+  <div id="message-log"></div>
+  <div id="floor-display"></div>
+  <div class="controls-hint" id="controls-hint">WASD · MOVE &nbsp;|&nbsp; MOUSE · AIM &nbsp;|&nbsp; CLICK · STRIKE &nbsp;|&nbsp; SHIFT · ROLL</div>
+</div>
+
+<!-- TITLE -->
+<div id="title-screen">
+  <div class="game-title">Depths of the<br>Burrowed King</div>
+  <div class="subtitle">A Horror of the Underground</div>
+  <div class="lore">
+    "They took Sir Edmund's men one by one. We heard their screaming from below the earth — wet, muffled, final. Now Edmund descends alone, torch in one hand and blade in the other. May God forgive what he must do."
+  </div>
+  <button class="btn" onclick="startGame()">Descend</button>
+</div>
+
+<!-- DEATH -->
+<div id="death-screen">
+  <div class="death-title">Consumed</div>
+  <div class="death-msg" id="death-msg">The mole-things dragged you into their burrows. None will find your bones.</div>
+  <div id="score-display"></div>
+  <button class="btn" onclick="restartGame()">Rise Again</button>
+</div>
+
+<!-- WIN -->
+<div id="win-screen">
+  <div class="game-title" style="font-size:52px">The King is Dead</div>
+  <div class="subtitle" style="margin-bottom:20px">You have slain the Burrowed King</div>
+  <div class="lore" id="win-msg"></div>
+  <button class="btn" onclick="restartGame()">Descend Again</button>
+</div>
+
+<script>
+const canvas = document.getElementById('canvas');
+const ctx = canvas.getContext('2d');
+
+let W, H;
+let gameState = 'title';
+let player, enemies, projectiles, particles, rooms, currentRoom;
+let keys = {}, mouse = {x:0, y:0, down:false};
+let killCount = 0, floor = 1, totalFloors = 4;
+let shakeX = 0, shakeY = 0, shakeDuration = 0;
+let ambientTime = 0;
+let messages = [];
+
+const TILE = 40;
+const ROMAN = ['I','II','III','IV','V'];
+
+function resize() {
+  W = canvas.width = window.innerWidth;
+  H = canvas.height = window.innerHeight;
+}
+window.addEventListener('resize', resize);
+resize();
+
+// ---- PARTICLE SYSTEM ----
+class Particle {
+  constructor(x,y,vx,vy,color,life,size=3) {
+    this.x=x; this.y=y; this.vx=vx; this.vy=vy;
+    this.color=color; this.life=life; this.maxLife=life; this.size=size;
+  }
+  update() {
+    this.x+=this.vx; this.y+=this.vy;
+    this.vy+=0.1; this.vx*=0.95; this.vy*=0.98;
+    this.life--;
+  }
+  draw() {
+    const a = this.life/this.maxLife;
+    ctx.save();
+    ctx.globalAlpha = a;
+    ctx.fillStyle = this.color;
+    ctx.beginPath();
+    ctx.arc(this.x, this.y, this.size*a, 0, Math.PI*2);
+    ctx.fill();
+    ctx.restore();
+  }
+}
+
+function spawnBlood(x,y,count=12) {
+  for(let i=0;i<count;i++) {
+    const ang = Math.random()*Math.PI*2;
+    const spd = 1+Math.random()*5;
+    const col = ['#8b0000','#cc0000','#660000','#aa2200'][Math.floor(Math.random()*4)];
+    particles.push(new Particle(x,y, Math.cos(ang)*spd, Math.sin(ang)*spd, col, 30+Math.random()*20, 2+Math.random()*3));
+  }
+}
+
+function spawnDirt(x,y) {
+  for(let i=0;i<8;i++) {
+    const ang = Math.random()*Math.PI*2;
+    const spd = 1+Math.random()*3;
+    particles.push(new Particle(x,y, Math.cos(ang)*spd, Math.sin(ang)*spd, '#4a2a0a', 20+Math.random()*15, 2+Math.random()*2));
+  }
+}
+
+// ---- ROOM GENERATION ----
+function generateRoom(floor) {
+  const cols = 20, rows = 14;
+  const tiles = [];
+  for(let r=0;r<rows;r++) {
+    tiles[r] = [];
+    for(let c=0;c<cols;c++) {
+      // Border walls + random inner walls
+      if(r===0||r===rows-1||c===0||c===cols-1) tiles[r][c]=1;
+      else if(r>2&&r<rows-3&&c>2&&c<cols-3&&Math.random()<0.06) tiles[r][c]=1;
+      else tiles[r][c]=0;
+    }
+  }
+  return { tiles, cols, rows, offsetX:0, offsetY:0 };
+}
+
+function getRoomOffset(room) {
+  const rW = room.cols * TILE;
+  const rH = room.rows * TILE;
+  return { ox: (W-rW)/2, oy: (H-rH)/2 };
+}
+
+function isSolid(room, wx, wy) {
+  const {ox,oy} = getRoomOffset(room);
+  const c = Math.floor((wx-ox)/TILE);
+  const r = Math.floor((wy-oy)/TILE);
+  if(r<0||r>=room.rows||c<0||c>=room.cols) return true;
+  return room.tiles[r][c]===1;
+}
+
+// ---- PLAYER ----
+function createPlayer() {
+  return {
+    x: W/2, y: H/2,
+    vx:0, vy:0,
+    hp:100, maxHp:100,
+    stamina:100, maxStamina:100,
+    radius:16,
+    speed:3,
+    attackCooldown:0,
+    attackDuration:0,
+    attackAngle:0,
+    invincible:0,
+    rolling:false,
+    rollVx:0, rollVy:0,
+    rollTime:0,
+    kills:0,
+    facing:0,
+  };
+}
+
+// ---- ENEMY TYPES ----
+const MOLE_TYPES = [
+  { name:'Digger',    hp:30,  spd:1.2, dmg:10, color:'#3a2a1a', size:14, loot:'common' },
+  { name:'Clawer',    hp:50,  spd:1.8, dmg:18, color:'#2a1a0a', size:18, loot:'common' },
+  { name:'Shrieker',  hp:20,  spd:2.5, dmg:8,  color:'#1a2a1a', size:12, loot:'rare'   },
+  { name:'Burrowed King', hp:300, spd:1.0, dmg:30, color:'#0a0a0a', size:36, loot:'boss' },
+];
+
+const DEATH_MSGS = [
+  "The mole-things dragged you into their burrows. None will find your bones.",
+  "Their claws found the gaps in your armor. You bled slowly in the dark.",
+  "The Burrowed King consumed you whole. You heard your own crunch.",
+  "Your torch went out. What happened next, none can say.",
+];
+
+function spawnEnemies(floor, room) {
+  const {ox,oy} = getRoomOffset(room);
+  const enems = [];
+  const count = 3 + floor * 2;
+  const typePool = floor >= totalFloors
+    ? [MOLE_TYPES[3]]
+    : MOLE_TYPES.slice(0, Math.min(floor+1, 3));
+
+  if(floor >= totalFloors) {
+    // Boss
+    const e = createEnemy(MOLE_TYPES[3], ox+room.cols*TILE/2, oy+room.rows*TILE/2);
+    enems.push(e);
+    // Some adds
+    for(let i=0;i<4;i++) {
+      const t = MOLE_TYPES[0];
+      const ex = ox + (2+Math.random()*(room.cols-4))*TILE;
+      const ey = oy + (2+Math.random()*(room.rows-4))*TILE;
+      enems.push(createEnemy(t,ex,ey));
+    }
+  } else {
+    for(let i=0;i<count;i++) {
+      const t = typePool[Math.floor(Math.random()*typePool.length)];
+      const ex = ox + (2+Math.random()*(room.cols-4))*TILE;
+      const ey = oy + (2+Math.random()*(room.rows-4))*TILE;
+      enems.push(createEnemy(t,ex,ey));
+    }
+  }
+  return enems;
+}
+
+function createEnemy(type, x, y) {
+  return {
+    x, y,
+    type: type.name,
+    hp: type.hp + (floor-1)*10,
+    maxHp: type.hp + (floor-1)*10,
+    spd: type.spd,
+    dmg: type.dmg,
+    color: type.color,
+    size: type.size,
+    radius: type.size,
+    vx:0, vy:0,
+    attackCooldown:0,
+    hurtTime:0,
+    phase: type.name==='Burrowed King'?1:0,
+    aggroRange: type.name==='Shrieker'?300:200,
+    burrowTimer: type.name==='Burrowed King'?0:-1,
+    alert: false,
+  };
+}
+
+// ---- ATTACK ----
+function playerAttack() {
+  if(player.attackCooldown>0||player.rolling) return;
+  if(player.stamina<15) { showMessage("Too exhausted to strike!"); return; }
+  player.stamina = Math.max(0, player.stamina-15);
+  const ang = Math.atan2(mouse.y - player.y, mouse.x - player.x);
+  player.attackAngle = ang;
+  player.attackDuration = 12;
+  player.attackCooldown = 25;
+
+  // Hit enemies in arc
+  enemies.forEach(e => {
+    const dx = e.x - player.x;
+    const dy = e.y - player.y;
+    const dist = Math.sqrt(dx*dx+dy*dy);
+    if(dist < 80) {
+      const eAng = Math.atan2(dy,dx);
+      let diff = eAng - ang;
+      while(diff>Math.PI) diff-=Math.PI*2;
+      while(diff<-Math.PI) diff+=Math.PI*2;
+      if(Math.abs(diff)<0.9) {
+        const dmg = 25 + Math.floor(Math.random()*15);
+        e.hp -= dmg;
+        e.hurtTime = 10;
+        spawnBlood(e.x,e.y, e.type==='Burrowed King'?20:10);
+        screenShake(4, 8);
+        if(e.hp<=0) {
+          killEnemy(e);
+        }
+      }
+    }
+  });
+}
+
+function killEnemy(e) {
+  killCount++;
+  player.kills++;
+  spawnBlood(e.x,e.y,20);
+  spawnDirt(e.x,e.y);
+  enemies = enemies.filter(x=>x!==e);
+  updateKillCount();
+
+  const msgs = [
+    "Its claws scratch the stone no more.",
+    "A wet gurgle. Silence.",
+    "The earth drinks its blood.",
+    "You hear distant, mournful chittering.",
+    "One less abomination.",
+  ];
+  showMessage(msgs[Math.floor(Math.random()*msgs.length)]);
+
+  if(enemies.length===0) {
+    setTimeout(()=>nextFloor(), 1500);
+  }
+}
+
+function nextFloor() {
+  floor++;
+  if(floor > totalFloors) {
+    winGame(); return;
+  }
+  showFloorTitle(floor);
+  currentRoom = generateRoom(floor);
+  enemies = spawnEnemies(floor, currentRoom);
+  // Heal a bit
+  player.hp = Math.min(player.maxHp, player.hp + 20);
+  updateHUD();
+}
+
+function winGame() {
+  gameState = 'win';
+  document.getElementById('win-screen').style.display='flex';
+  document.getElementById('win-msg').textContent =
+    `You descended ${totalFloors} floors into the earth and slew ${killCount} mole-things. The Burrowed King is dead. The screaming has stopped. Sir Edmund emerged into grey dawn — changed, hollow, but alive.`;
+}
+
+function playerDeath() {
+  gameState = 'dead';
+  screenShake(10,30);
+  spawnBlood(player.x,player.y,40);
+  setTimeout(()=>{
+    document.getElementById('death-screen').style.display='flex';
+    document.getElementById('death-msg').textContent = DEATH_MSGS[Math.floor(Math.random()*DEATH_MSGS.length)];
+    document.getElementById('score-display').textContent = `Floor ${floor} · ${killCount} slain`;
+  }, 1000);
+}
+
+// ---- ROLL ----
+function startRoll() {
+  if(player.rolling||player.stamina<25) return;
+  player.stamina -= 25;
+  player.rolling = true;
+  player.rollTime = 18;
+  player.invincible = 20;
+  const ang = Math.atan2(mouse.y-player.y, mouse.x-player.x);
+  // Use movement direction if moving
+  let dx=0,dy=0;
+  if(keys['w']||keys['ArrowUp']) dy=-1;
+  if(keys['s']||keys['ArrowDown']) dy=1;
+  if(keys['a']||keys['ArrowLeft']) dx=-1;
+  if(keys['d']||keys['ArrowRight']) dx=1;
+  if(dx===0&&dy===0) { dx=Math.cos(ang); dy=Math.sin(ang); }
+  const len = Math.sqrt(dx*dx+dy*dy)||1;
+  player.rollVx = (dx/len)*8;
+  player.rollVy = (dy/len)*8;
+}
+
+// ---- UPDATE ----
+let lastTime = 0;
+function update(ts) {
+  const dt = Math.min(ts - lastTime, 50);
+  lastTime = ts;
+  ambientTime += 0.02;
+  if(gameState!=='playing') { requestAnimationFrame(update); return; }
+
+  // Player movement
+  let dx=0,dy=0;
+  if(!player.rolling) {
+    if(keys['w']||keys['ArrowUp']) dy=-1;
+    if(keys['s']||keys['ArrowDown']) dy=1;
+    if(keys['a']||keys['ArrowLeft']) dx=-1;
+    if(keys['d']||keys['ArrowRight']) dx=1;
+    const len = Math.sqrt(dx*dx+dy*dy)||1;
+    if(dx||dy) { player.vx=(dx/len)*player.speed; player.vy=(dy/len)*player.speed; }
+    else { player.vx*=0.8; player.vy*=0.8; }
+  } else {
+    player.vx = player.rollVx;
+    player.vy = player.rollVy;
+    player.rollTime--;
+    if(player.rollTime<=0) { player.rolling=false; }
+  }
+
+  // Move player with collision
+  const nx = player.x + player.vx;
+  const ny = player.y + player.vy;
+  if(!isSolid(currentRoom, nx, player.y)) player.x = nx;
+  else player.vx = 0;
+  if(!isSolid(currentRoom, player.x, ny)) player.y = ny;
+  else player.vy = 0;
+
+  // Facing
+  player.facing = Math.atan2(mouse.y-player.y, mouse.x-player.x);
+
+  // Cooldowns
+  if(player.attackCooldown>0) player.attackCooldown--;
+  if(player.attackDuration>0) player.attackDuration--;
+  if(player.invincible>0) player.invincible--;
+
+  // Stamina regen
+  if(!player.rolling && player.stamina < player.maxStamina) {
+    player.stamina = Math.min(player.maxStamina, player.stamina + 0.3);
+  }
+
+  // Enemies
+  enemies.forEach(e => {
+    // Boss special behavior
+    if(e.type==='Burrowed King') updateBoss(e);
+    else updateEnemy(e);
+  });
+
+  // Particles
+  particles = particles.filter(p=>{ p.update(); return p.life>0; });
+
+  // Screen shake
+  if(shakeDuration>0) {
+    shakeX = (Math.random()-0.5)*shakeDuration;
+    shakeY = (Math.random()-0.5)*shakeDuration;
+    shakeDuration -= 0.5;
+    if(shakeDuration<0) { shakeDuration=0; shakeX=0; shakeY=0; }
+  }
+
+  updateHUD();
+  draw();
+  requestAnimationFrame(update);
+}
+
+function updateEnemy(e) {
+  const dx = player.x - e.x;
+  const dy = player.y - e.y;
+  const dist = Math.sqrt(dx*dx+dy*dy);
+  if(e.hurtTime>0) e.hurtTime--;
+  if(e.attackCooldown>0) e.attackCooldown--;
+
+  if(dist < e.aggroRange || e.alert) {
+    e.alert = true;
+    // Shrieker shoots projectiles
+    if(e.type==='Shrieker') {
+      if(e.attackCooldown===0) {
+        e.attackCooldown = 80;
+        const ang = Math.atan2(dy,dx);
+        for(let i=-1;i<=1;i++) {
+          projectiles.push({
+            x:e.x, y:e.y,
+            vx: Math.cos(ang+i*0.3)*4,
+            vy: Math.sin(ang+i*0.3)*4,
+            dmg: e.dmg, life:80,
+            owner:'enemy', color:'#3a5a1a'
+          });
+        }
+      }
+    }
+
+    // Move toward player
+    if(dist > e.radius+player.radius+5) {
+      const spd = e.spd * (e.hurtTime>0?0.3:1);
+      e.vx = (dx/dist)*spd;
+      e.vy = (dy/dist)*spd;
+      const nx = e.x+e.vx;
+      const ny = e.y+e.vy;
+      if(!isSolid(currentRoom,nx,e.y)) e.x=nx;
+      if(!isSolid(currentRoom,e.x,ny)) e.y=ny;
+    } else if(e.attackCooldown===0) {
+      // Melee attack
+      if(player.invincible===0) {
+        player.hp -= e.dmg;
+        player.invincible = 40;
+        screenShake(e.dmg*0.3, 12);
+        spawnBlood(player.x,player.y,6);
+        if(player.hp<=0) playerDeath();
+      }
+      e.attackCooldown = 60;
+    }
+  }
+}
+
+function updateBoss(e) {
+  const dx = player.x - e.x;
+  const dy = player.y - e.y;
+  const dist = Math.sqrt(dx*dx+dy*dy);
+  if(e.hurtTime>0) e.hurtTime--;
+  if(e.attackCooldown>0) e.attackCooldown--;
+
+  // Phase 2 at 50% hp
+  if(e.hp < e.maxHp*0.5 && e.phase===1) {
+    e.phase=2;
+    e.spd=1.8;
+    showMessage("THE BURROWED KING SCREAMS. THE WALLS BLEED.");
+    screenShake(15,40);
+  }
+
+  // Burrow mechanic
+  if(e.burrowTimer>0) {
+    e.burrowTimer--;
+    if(e.burrowTimer===0) {
+      // Emerge near player
+      e.x = player.x + (Math.random()-0.5)*150;
+      e.y = player.y + (Math.random()-0.5)*150;
+      spawnDirt(e.x,e.y);
+      screenShake(8,20);
+    }
+    return;
+  }
+
+  if(dist > e.radius+player.radius+5) {
+    const spd = e.spd*(e.hurtTime>0?0.3:1);
+    e.vx = (dx/dist)*spd;
+    e.vy = (dy/dist)*spd;
+    const nx=e.x+e.vx, ny=e.y+e.vy;
+    if(!isSolid(currentRoom,nx,e.y)) e.x=nx;
+    if(!isSolid(currentRoom,e.x,ny)) e.y=ny;
+  } else if(e.attackCooldown===0) {
+    if(player.invincible===0) {
+      player.hp -= e.dmg;
+      player.invincible = 50;
+      screenShake(15,20);
+      spawnBlood(player.x,player.y,15);
+      if(player.hp<=0) playerDeath();
+    }
+    e.attackCooldown = 70;
+
+    // Random burrow
+    if(Math.random()<0.3) {
+      e.burrowTimer = 60+Math.random()*40;
+      spawnDirt(e.x,e.y);
+    }
+  }
+
+  // Projectiles in phase 2
+  if(e.phase===2 && e.attackCooldown===30) {
+    const ang = Math.atan2(dy,dx);
+    for(let i=0;i<6;i++) {
+      const a = (i/6)*Math.PI*2;
+      projectiles.push({ x:e.x,y:e.y, vx:Math.cos(a)*3, vy:Math.sin(a)*3, dmg:15, life:120, owner:'enemy', color:'#4a0a0a' });
+    }
+  }
+}
+
+// ---- PROJECTILES ----
+function updateProjectiles() {
+  projectiles = projectiles.filter(p => {
+    p.x+=p.vx; p.y+=p.vy; p.life--;
+    if(p.life<=0||isSolid(currentRoom,p.x,p.y)) return false;
+    if(p.owner==='enemy') {
+      const dx=player.x-p.x, dy=player.y-p.y;
+      if(Math.sqrt(dx*dx+dy*dy)<player.radius && player.invincible===0) {
+        player.hp -= p.dmg;
+        player.invincible = 30;
+        spawnBlood(player.x,player.y,6);
+        screenShake(p.dmg*0.2,8);
+        if(player.hp<=0) playerDeath();
+        return false;
+      }
+    }
+    return true;
+  });
+}
+
+// ---- DRAW ----
+function draw() {
+  ctx.save();
+  ctx.translate(shakeX, shakeY);
+  ctx.fillStyle='#000';
+  ctx.fillRect(-10,-10,W+20,H+20);
+
+  const {ox,oy} = getRoomOffset(currentRoom);
+
+  // Draw dungeon
+  drawDungeon(ox,oy);
+
+  // Particles
+  particles.forEach(p=>p.draw());
+
+  // Projectiles
+  projectiles.forEach(p=>{
+    ctx.save();
+    ctx.globalAlpha=0.8;
+    ctx.fillStyle=p.color;
+    ctx.beginPath();
+    ctx.arc(p.x,p.y,5,0,Math.PI*2);
+    ctx.fill();
+    ctx.restore();
+  });
+  updateProjectiles();
+
+  // Enemies
+  enemies.forEach(e=>drawEnemy(e));
+
+  // Player
+  drawPlayer();
+
+  // Fog of war vignette
+  drawFog();
+
+  ctx.restore();
+}
+
+function drawDungeon(ox,oy) {
+  const room = currentRoom;
+  for(let r=0;r<room.rows;r++) {
+    for(let c=0;c<room.cols;c++) {
+      const tx = ox+c*TILE, ty = oy+r*TILE;
+      if(room.tiles[r][c]===1) {
+        // Stone wall
+        ctx.fillStyle = '#0e0e0e';
+        ctx.fillRect(tx,ty,TILE,TILE);
+        ctx.fillStyle = '#1a1a16';
+        ctx.fillRect(tx+2,ty+2,TILE-4,TILE-4);
+        ctx.strokeStyle = '#0a0a0a';
+        ctx.lineWidth=1;
+        ctx.strokeRect(tx,ty,TILE,TILE);
+        // Moss
+        if(Math.random()<0.3) {
+          ctx.fillStyle='rgba(20,40,10,0.4)';
+          ctx.fillRect(tx+Math.random()*20,ty+Math.random()*20,8,4);
+        }
+      } else {
+        // Floor
+        const shade = 0.8+Math.sin(r*7+c*11)*0.1;
+        ctx.fillStyle = `rgb(${Math.floor(28*shade)},${Math.floor(18*shade)},${Math.floor(10*shade)})`;
+        ctx.fillRect(tx,ty,TILE,TILE);
+        // Cracks
+        if((r*c)%7===0) {
+          ctx.strokeStyle='rgba(0,0,0,0.4)';
+          ctx.lineWidth=0.5;
+          ctx.beginPath();
+          ctx.moveTo(tx+5,ty+10);
+          ctx.lineTo(tx+15,ty+20);
+          ctx.stroke();
+        }
+      }
+    }
+  }
+
+  // Ambient floor gore
+  if(floor>1) {
+    for(let i=0;i<floor*3;i++) {
+      ctx.save();
+      ctx.globalAlpha=0.15;
+      ctx.fillStyle='#8b0000';
+      ctx.beginPath();
+      ctx.ellipse(ox+(2+Math.random()*(room.cols-4))*TILE, oy+(2+Math.random()*(room.rows-4))*TILE, 12,6,Math.random()*Math.PI, 0, Math.PI*2);
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+}
+
+function drawPlayer() {
+  const p = player;
+  if(gameState!=='playing') return;
+
+  // Roll/invincible flash
+  if(p.invincible>0 && Math.floor(p.invincible/4)%2===0) {
+    ctx.save(); ctx.globalAlpha=0.4;
+  }
+
+  // Shadow
+  ctx.save();
+  ctx.globalAlpha=0.3;
+  ctx.fillStyle='#000';
+  ctx.beginPath();
+  ctx.ellipse(p.x,p.y+p.radius-2,p.radius*0.8,p.radius*0.3,0,0,Math.PI*2);
+  ctx.fill();
+  ctx.restore();
+
+  // Torch glow
+  const torchFlicker = 0.85+Math.sin(ambientTime*7)*0.15;
+  const grad = ctx.createRadialGradient(p.x,p.y,0,p.x,p.y,120*torchFlicker);
+  grad.addColorStop(0,'rgba(255,120,20,0.18)');
+  grad.addColorStop(0.5,'rgba(255,80,0,0.06)');
+  grad.addColorStop(1,'rgba(0,0,0,0)');
+  ctx.fillStyle=grad;
+  ctx.beginPath();
+  ctx.arc(p.x,p.y,120*torchFlicker,0,Math.PI*2);
+  ctx.fill();
+
+  // Knight body
+  ctx.save();
+  ctx.translate(p.x,p.y);
+  ctx.rotate(p.facing);
+
+  // Armor body
+  ctx.fillStyle='#3a3a4a';
+  ctx.beginPath();
+  ctx.ellipse(0,0,p.radius,p.radius*1.1,0,0,Math.PI*2);
+  ctx.fill();
+
+  ctx.fillStyle='#4a4a5a';
+  ctx.beginPath();
+  ctx.ellipse(-2,-3,p.radius*0.9,p.radius*0.9,0,0,Math.PI*2);
+  ctx.fill();
+
+  // Helmet visor
+  ctx.fillStyle='#2a2a3a';
+  ctx.beginPath();
+  ctx.rect(-6,-10,12,6);
+  ctx.fill();
+  ctx.fillStyle='rgba(255,200,50,0.3)';
+  ctx.fillRect(-4,-9,8,2);
+
+  // Sword
+  ctx.fillStyle='#8a8a9a';
+  ctx.fillRect(p.radius-2,-2,22,4);
+  ctx.fillStyle='#c8b830';
+  ctx.fillRect(p.radius+1,-4,4,8);
+
+  // Attack arc
+  if(p.attackDuration>0) {
+    const a = p.attackDuration/12;
+    ctx.save();
+    ctx.globalAlpha=a*0.4;
+    ctx.strokeStyle='rgba(200,200,255,0.8)';
+    ctx.lineWidth=3;
+    ctx.beginPath();
+    ctx.arc(0,0,70,-0.9,0.9);
+    ctx.stroke();
+    ctx.restore();
+  }
+  ctx.restore();
+
+  if(p.invincible>0 && Math.floor(p.invincible/4)%2===0) ctx.restore();
+}
+
+function drawEnemy(e) {
+  // Burrow hidden
+  if(e.burrowTimer>0) return;
+
+  // Shadow
+  ctx.save();
+  ctx.globalAlpha=0.2;
+  ctx.fillStyle='#000';
+  ctx.beginPath();
+  ctx.ellipse(e.x,e.y+e.radius,e.radius*0.8,e.radius*0.3,0,0,Math.PI*2);
+  ctx.fill();
+  ctx.restore();
+
+  const hurt = e.hurtTime>0;
+  ctx.save();
+  ctx.translate(e.x,e.y);
+
+  // Boss special draw
+  if(e.type==='Burrowed King') {
+    drawBoss(e);
+    ctx.restore();
+    return;
+  }
+
+  // Body
+  ctx.fillStyle = hurt?'#cc0000':e.color;
+  ctx.beginPath();
+  ctx.ellipse(0,0,e.size,e.size*0.9,0,0,Math.PI*2);
+  ctx.fill();
+
+  // Snout
+  ctx.fillStyle = hurt?'#aa0000':'#2a1a0a';
+  ctx.beginPath();
+  ctx.ellipse(e.size*0.6,0,e.size*0.4,e.size*0.3,0,0,Math.PI*2);
+  ctx.fill();
+
+  // Claws
+  ctx.fillStyle='#c8b89a';
+  for(let i=-1;i<=1;i+=2) {
+    ctx.beginPath();
+    ctx.moveTo(-e.size*0.3, i*e.size*0.5);
+    ctx.lineTo(-e.size*0.7, i*e.size*0.9);
+    ctx.lineTo(-e.size*0.1, i*e.size*0.6);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  // Eyes
+  const eyeColor = e.type==='Shrieker'?'#00ff88':'#ff3300';
+  ctx.fillStyle=eyeColor;
+  ctx.beginPath();
+  ctx.arc(e.size*0.3,-e.size*0.25,3,0,Math.PI*2);
+  ctx.arc(e.size*0.3,e.size*0.25,3,0,Math.PI*2);
+  ctx.fill();
+
+  // HP bar
+  if(e.hp<e.maxHp) {
+    const bw=e.size*2.5;
+    ctx.fillStyle='#1a0a0a';
+    ctx.fillRect(-bw/2,-e.size-10,bw,5);
+    ctx.fillStyle='#8b0000';
+    ctx.fillRect(-bw/2,-e.size-10,bw*(e.hp/e.maxHp),5);
+  }
+
+  ctx.restore();
+}
+
+function drawBoss(e) {
+  const hurt = e.hurtTime>0;
+  const phase2 = e.phase===2;
+  const pct = e.hp/e.maxHp;
+
+  // Aura
+  const auraR = 60+Math.sin(ambientTime*3)*10;
+  const ag = ctx.createRadialGradient(0,0,0,0,0,auraR);
+  ag.addColorStop(0,'rgba(60,0,0,0.4)');
+  ag.addColorStop(1,'rgba(0,0,0,0)');
+  ctx.fillStyle=ag;
+  ctx.beginPath();
+  ctx.arc(0,0,auraR,0,Math.PI*2);
+  ctx.fill();
+
+  // Body
+  const pulse = 1+Math.sin(ambientTime*2)*0.05;
+  ctx.fillStyle = hurt?'#4a0000':(phase2?'#1a0808':'#0a0a0a');
+  ctx.beginPath();
+  ctx.ellipse(0,0,e.size*pulse,e.size*0.9*pulse,0,0,Math.PI*2);
+  ctx.fill();
+
+  // Crown of bones
+  for(let i=0;i<8;i++) {
+    const a=(i/8)*Math.PI*2+ambientTime*0.2;
+    const r=e.size*0.9;
+    ctx.fillStyle='#c8b89a';
+    ctx.save();
+    ctx.rotate(a);
+    ctx.beginPath();
+    ctx.moveTo(r,0);
+    ctx.lineTo(r+12,4);
+    ctx.lineTo(r+18,0);
+    ctx.lineTo(r+12,-4);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // Face
+  ctx.fillStyle='#0a0505';
+  ctx.beginPath();
+  ctx.ellipse(-e.size*0.2,0,e.size*0.7,e.size*0.6,0,0,Math.PI*2);
+  ctx.fill();
+
+  // Eyes - sinister
+  const eyePulse = 0.5+0.5*Math.sin(ambientTime*5);
+  ctx.fillStyle=phase2?`rgba(255,${Math.floor(50*eyePulse)},0,${0.7+0.3*eyePulse})`:`rgba(200,0,0,${0.6+0.4*eyePulse})`;
+  ctx.beginPath();
+  ctx.arc(-e.size*0.1,-e.size*0.2,8,0,Math.PI*2);
+  ctx.arc(-e.size*0.1,e.size*0.2,8,0,Math.PI*2);
+  ctx.fill();
+
+  // Maw
+  ctx.fillStyle='#000';
+  ctx.beginPath();
+  ctx.ellipse(e.size*0.1,0,e.size*0.4,e.size*0.3,0,Math.PI*0.1,Math.PI*0.9);
+  ctx.fill();
+  // Teeth
+  ctx.fillStyle='#c8b89a';
+  for(let i=0;i<5;i++) {
+    const tx=-e.size*0.15+i*(e.size*0.13);
+    ctx.beginPath();
+    ctx.moveTo(tx,e.size*0.05);
+    ctx.lineTo(tx+5,e.size*0.18);
+    ctx.lineTo(tx+10,e.size*0.05);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  // HP bar
+  const bw=e.size*4;
+  ctx.fillStyle='#1a0000';
+  ctx.fillRect(-bw/2,-e.size-20,bw,8);
+  ctx.fillStyle=phase2?'#cc0000':'#660000';
+  ctx.fillRect(-bw/2,-e.size-20,bw*pct,8);
+  ctx.fillStyle='#8a7060';
+  ctx.font='10px Crimson Text';
+  ctx.textAlign='center';
+  ctx.fillText('BURROWED KING', 0, -e.size-24);
+}
+
+function drawFog() {
+  // Heavy vignette
+  const cx=W/2, cy=H/2;
+  const rInner=160, rOuter=Math.max(W,H)*0.7;
+  const g = ctx.createRadialGradient(cx,cy,rInner,cx,cy,rOuter);
+  g.addColorStop(0,'rgba(0,0,0,0)');
+  g.addColorStop(1,'rgba(0,0,0,0.96)');
+  ctx.fillStyle=g;
+  ctx.fillRect(0,0,W,H);
+
+  // Corner drips
+  const alpha = 0.1+0.05*Math.sin(ambientTime);
+  ctx.fillStyle=`rgba(0,0,0,${alpha})`;
+  ctx.fillRect(0,0,W,H);
+}
+
+// ---- HUD ----
+function updateHUD() {
+  if(!player) return;
+  document.getElementById('hp-bar').style.width=(player.hp/player.maxHp*100)+'%';
+  document.getElementById('stamina-bar').style.width=(player.stamina/player.maxStamina*100)+'%';
+  document.getElementById('hp-val').textContent=`${Math.max(0,Math.ceil(player.hp))} / ${player.maxHp}`;
+  document.getElementById('kill-val').textContent=`Slain: ${killCount}`;
+  document.getElementById('floor-label').textContent=ROMAN[floor-1]||floor;
+}
+
+function screenShake(amount, duration) {
+  shakeX=(Math.random()-0.5)*amount;
+  shakeY=(Math.random()-0.5)*amount;
+  shakeDuration=Math.max(shakeDuration, duration);
+}
+
+function showMessage(msg) {
+  const el = document.getElementById('message-log');
+  el.textContent=msg;
+  el.style.opacity='1';
+  clearTimeout(el._t);
+  el._t=setTimeout(()=>el.style.opacity='0',2500);
+}
+
+function showFloorTitle(f) {
+  const el = document.getElementById('floor-display');
+  el.textContent = f>=totalFloors?'The Burrowed King Awaits':'Deeper Still...';
+  el.style.opacity='1';
+  setTimeout(()=>el.style.opacity='0',2000);
+}
+
+function updateKillCount() {
+  document.getElementById('kill-val').textContent=`Slain: ${killCount}`;
+}
+
+// ---- INPUT ----
+window.addEventListener('keydown',e=>{
+  keys[e.key]=true;
+  if(e.key===' '||e.key==='Shift') { e.preventDefault(); startRoll(); }
+  if(e.key==='f'||e.key==='F') playerAttack();
+});
+window.addEventListener('keyup',e=>keys[e.key]=false);
+window.addEventListener('mousemove',e=>{mouse.x=e.clientX;mouse.y=e.clientY;});
+window.addEventListener('mousedown',e=>{mouse.down=true; if(gameState==='playing') playerAttack();});
+window.addEventListener('mouseup',()=>mouse.down=false);
+
+// ---- GAME INIT ----
+function startGame() {
+  document.getElementById('title-screen').style.display='none';
+  document.getElementById('hud').style.display='flex';
+  floor=1; killCount=0;
+  player=createPlayer();
+  particles=[]; projectiles=[];
+  currentRoom=generateRoom(floor);
+  enemies=spawnEnemies(floor, currentRoom);
+  gameState='playing';
+  showFloorTitle(1);
+  showMessage("Sir Edmund descends. God help him.");
+  requestAnimationFrame(update);
+}
+
+function restartGame() {
+  document.getElementById('death-screen').style.display='none';
+  document.getElementById('win-screen').style.display='none';
+  startGame();
+}
+
+// Preroll animation loop for title
+function titleLoop(ts) {
+  lastTime=ts||0;
+  ctx.fillStyle='#000';
+  ctx.fillRect(0,0,W,H);
+  // Animated background
+  ambientTime+=0.01;
+  for(let i=0;i<8;i++) {
+    const x=W*0.5+Math.cos(ambientTime*0.3+i*0.8)*W*0.3;
+    const y=H*0.5+Math.sin(ambientTime*0.4+i*1.1)*H*0.3;
+    const g=ctx.createRadialGradient(x,y,0,x,y,100);
+    g.addColorStop(0,'rgba(50,5,0,0.15)');
+    g.addColorStop(1,'rgba(0,0,0,0)');
+    ctx.fillStyle=g;
+    ctx.fillRect(0,0,W,H);
+  }
+  if(gameState==='title') requestAnimationFrame(titleLoop);
+}
+requestAnimationFrame(titleLoop);
+</script>
+</body>
+</html>
